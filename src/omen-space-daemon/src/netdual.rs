@@ -197,6 +197,14 @@ fn s(v: &[&str]) -> Vec<String> {
 }
 
 /// `ip` commands that set up Dual Force for `pair`.
+///
+/// The table routes are `onlink`: gateway and device are copied from a
+/// default route the kernel already accepted in main, so there is nothing to
+/// re-check. Without it the kernel checks the gateway against the device's
+/// subnet route, and NetworkManager drops that route when its duplicate
+/// address check on Ethernet is answered by the machine's own Wi-Fi adapter
+/// (both on one LAN, `arp_ignore=0`). The table route was then refused with
+/// "Nexthop has invalid gateway" and retried every two seconds.
 pub fn apply_commands(pair: &DualPair) -> Vec<Vec<String>> {
     let route = |r: &DefaultRoute, table: u32| {
         s(&[
@@ -212,6 +220,7 @@ pub fn apply_commands(pair: &DualPair) -> Vec<Vec<String>> {
             r.prefsrc.as_deref().unwrap_or_default(),
             "table",
             &table.to_string(),
+            "onlink",
         ])
     };
     vec![
@@ -394,8 +403,8 @@ mod tests {
         assert_eq!(
             cmds,
             vec![
-                "-4 route replace default via 192.168.15.1 dev eno1 src 192.168.15.9 table 4410",
-                "-4 route replace default via 192.168.15.1 dev wlan0 src 192.168.15.4 table 4411",
+                "-4 route replace default via 192.168.15.1 dev eno1 src 192.168.15.9 table 4410 onlink",
+                "-4 route replace default via 192.168.15.1 dev wlan0 src 192.168.15.4 table 4411 onlink",
                 "-4 rule add pref 4400 lookup main suppress_prefixlength 0",
                 "-4 rule add pref 4401 fwmark 0x4f4d/0xffff lookup 4410",
                 "-4 rule add pref 4402 from 192.168.15.9 lookup 4410",
